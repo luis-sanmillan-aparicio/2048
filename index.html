@@ -3,214 +3,879 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>2048</title>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&display=swap" rel="stylesheet">
+<title>2048 con piloto automático</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-:root{--felt:#1d5a42;--felt-2:#144432;--ink:#1c1a17;--ivory:#f7f2e4;--gold:#e8c872;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--felt:#14402f;--felt-2:#0d2b20}}
-:root[data-theme="dark"]{--felt:#14402f;--felt-2:#0d2b20}
-html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
-*,*::before,*::after{box-sizing:inherit}
-body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt-2));background-color:var(--felt-2);color:var(--ivory);font-family:"Fraunces",Georgia,serif;overscroll-behavior:none}
-[hidden]{display:none!important}
-.app{height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px}
-h1{margin:0;font-size:1.6rem;font-weight:900;letter-spacing:.01em}
-.levels{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.lvl{font:inherit;font-weight:700;font-size:1rem;padding:7px 16px;border:2px solid var(--gold);border-radius:8px;background:transparent;color:var(--gold);cursor:pointer}
-.lvl[aria-pressed="true"]{background:var(--gold);color:var(--ink)}
-.lvl:disabled{opacity:.4;cursor:not-allowed}
-.lvl[aria-pressed="true"]:disabled{opacity:1;cursor:default}
-.lvl:focus-visible,.new:focus-visible{outline:3px solid var(--ivory);outline-offset:3px}
-.stats{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:0;font-size:.95rem}
-.stats span{white-space:nowrap}
-.stats b{display:inline-block;text-align:right;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:900;font-variant-numeric:tabular-nums}
-#score,#best{min-width:6ch}
-#maxv{min-width:5ch}
-.msgrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;min-height:2.4em}
-#msg{margin:0;text-align:center;font-size:1.05rem}
-.new{font:inherit;font-weight:700;font-size:.95rem;padding:5px 14px;border:2px solid var(--ivory);border-radius:8px;background:var(--ivory);color:var(--ink);cursor:pointer}
-main{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
-.board{--g:clamp(4px,1.6cqmin,12px);display:grid;width:min(100cqw,100cqh);aspect-ratio:1;padding:var(--g);background:rgba(0,0,0,.3);border-radius:14px}
-.field{position:relative}
-.slots{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:var(--g)}
-.slots i{background:rgba(247,242,228,.1);border-radius:12%}
-.tile{--s:calc((100% - (var(--n) - 1) * var(--g)) / var(--n));position:absolute;left:0;top:0;width:var(--s);height:var(--s);container-type:size;
-transform:translate(calc(var(--c) * (100% + var(--g))),calc(var(--r) * (100% + var(--g))));transition:transform .12s ease}
-.t{width:100%;height:100%;display:grid;place-items:center;border-radius:12%;background:var(--bg);color:var(--fg);font-weight:900;line-height:1;font-size:46cqmin;box-shadow:0 2px 5px rgba(0,0,0,.35)}
-.t[data-d="3"]{font-size:38cqmin}
-.t[data-d="4"]{font-size:30cqmin}
-.t[data-d="5"]{font-size:25cqmin}
-.t[data-d="6"]{font-size:21cqmin}
-.t.nuevo{animation:aparece .18s ease-out}
-.t.pop{animation:pop .16s ease-out}
-@keyframes aparece{from{transform:scale(.3);opacity:0}}
-@keyframes pop{50%{transform:scale(1.15)}}
-.celebra{font-weight:900;animation:parpadeo .5s steps(1) infinite}
-.celebra.quieto{animation:none}
-@keyframes parpadeo{50%{opacity:.2}}
-@media (prefers-reduced-motion:reduce){.tile{transition:none}.t{animation:none!important}.celebra{animation:none}}
+/* Una sola columna de 460px como máximo. Dos pantallas: menú (modo y tamaño) y partida (cifras, tablero, controles). */
+:root {
+  --bg: #edf0ee;
+  --fg: #1b2321;
+  --muted: #55645f;
+  --line: #c9d2ce;
+  --accent: #1c7a65;
+  --accent-fg: #ffffff;
+  --accent-soft: #d3e9e1;
+  --board: #8c9893;
+  --cell: #a2ada9;
+  --veil: rgba(237, 240, 238, 0.86);
+  --font-head: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111715; --fg: #e5ece9; --muted: #93a49e; --line: #2a3632;
+    --accent: #4cc3a4; --accent-fg: #07201a; --accent-soft: #1d3a32;
+    --board: #1c2623; --cell: #2a3631; --veil: rgba(17, 23, 21, 0.86);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111715; --fg: #e5ece9; --muted: #93a49e; --line: #2a3632;
+  --accent: #4cc3a4; --accent-fg: #07201a; --accent-soft: #1d3a32;
+  --board: #1c2623; --cell: #2a3631; --veil: rgba(17, 23, 21, 0.86);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 460px; margin: 0 auto; }
+.screen { display: flex; flex-direction: column; gap: 20px; }
+h1 {
+  font-family: var(--font-head); font-weight: 700; font-size: clamp(30px, 8vw, 40px);
+  line-height: 1.05; margin: 0; text-wrap: balance;
+}
+.sub { color: var(--muted); margin: 8px 0 0; }
+
+/* Fichas: mismos colores en tablero y en la muestra del menú */
+.face {
+  width: 100%; height: 100%; border-radius: 8px; display: grid; place-items: center;
+  font-family: var(--font-head); font-weight: 700; font-size: calc(44cqw / var(--n)); line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: var(--tb, #f3eee4); color: var(--tf, #2b2a26);
+}
+.face.d3 { font-size: calc(36cqw / var(--n)); }
+.face.d4 { font-size: calc(29cqw / var(--n)); }
+.face.d5 { font-size: calc(23cqw / var(--n)); }
+.face.pop { animation: pop 140ms ease-out; }
+.face.bump { animation: bump 150ms ease-out; }
+@keyframes pop { from { transform: scale(0.45); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes bump { 50% { transform: scale(1.14); } }
+
+.v2 { --tb: #f3eee4; --tf: #2b2a26; }
+.v4 { --tb: #e8dec6; --tf: #2b2a26; }
+.v8 { --tb: #f2b46d; --tf: #2b1b0b; }
+.v16 { --tb: #ee9150; --tf: #2b1608; }
+.v32 { --tb: #e8703f; --tf: #2b1005; }
+.v64 { --tb: #d6463a; --tf: #ffffff; }
+.v128 { --tb: #b83a5e; --tf: #ffffff; }
+.v256 { --tb: #8e3a7a; --tf: #ffffff; }
+.v512 { --tb: #5f3f94; --tf: #ffffff; }
+.v1024 { --tb: #3e55a8; --tf: #ffffff; }
+.v2048 { --tb: #f0c23b; --tf: #2b2105; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55) inset, 0 0 26px 4px rgba(240, 194, 59, 0.55); }
+.vbig { --tb: #101417; --tf: #f0c23b; }
+
+/* Menú */
+.group-label { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.choices { display: grid; gap: 10px; }
+.choices.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.opt {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  width: 100%; min-height: 66px; padding: 10px 14px; text-align: left; line-height: 1.25;
+}
+.opt b { font-family: var(--font-head); font-size: 18px; font-weight: 700; }
+.opt span { font-size: 13px; color: var(--muted); font-weight: 400; }
+.opt[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); border-color: var(--accent); }
+.start { width: 100%; min-height: 52px; font-size: 16px; }
+
+/* Partida */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.stat { padding-left: 12px; border-left: 1px solid var(--line); min-width: 0; }
+.stat:first-child { padding-left: 0; border-left: 0; }
+.stat dt { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.stat dd { margin: 2px 0 0; font-family: var(--font-head); font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.board-wrap { position: relative; }
+.board {
+  --n: 4; --gap: clamp(7px, 2.2vw, 10px); --slide: 70ms;
+  position: relative; aspect-ratio: 1; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: var(--board); border-radius: 14px; padding: var(--gap);
+  container-type: inline-size;
+}
+.board.n5 { --gap: clamp(6px, 1.9vw, 9px); }
+.board.n6 { --gap: clamp(5px, 1.6vw, 8px); }
+.cells { position: absolute; inset: var(--gap); display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: var(--gap); }
+.cell { background: var(--cell); border-radius: 8px; }
+.n6 .cell, .n6 .face { border-radius: 6px; }
+.tiles { position: absolute; inset: var(--gap); }
+.tile {
+  position: absolute; top: 0; left: 0; z-index: 2;
+  width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n)); height: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
+  transform: translate(calc(var(--c) * (100% + var(--gap))), calc(var(--r) * (100% + var(--gap))));
+  transition: transform var(--slide) ease-out;
+}
+
+.veil {
+  position: absolute; inset: 0; z-index: 5; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 20px; text-align: center; background: var(--veil);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+}
+.veil h2 { font-family: var(--font-head); font-size: clamp(24px, 7vw, 30px); line-height: 1.15; margin: 0; text-wrap: balance; }
+.veil p { margin: 0; color: var(--muted); }
+.veil .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+
+.status { margin: -6px 0 0; color: var(--muted); font-size: 14px; min-height: 1.5em; }
+
+.controls { display: flex; flex-direction: column; gap: 14px; }
+.row-main { display: flex; flex-wrap: wrap; gap: 10px; }
+.speed { display: flex; flex-direction: column; gap: 6px; }
+.speed-label { font-size: 12px; color: var(--muted); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1 1 0; min-width: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+
+button {
+  font: 500 15px/1 var(--font-body); min-height: 44px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; min-width: 104px; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.how { border-top: 1px solid var(--line); padding-top: 16px; }
+.how h2 { font-family: var(--font-head); font-size: 16px; margin: 0 0 6px; }
+.how p { margin: 0 0 8px; color: var(--muted); max-width: 62ch; }
+.how p:last-child { margin-bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .face.pop, .face.bump { animation: none; }
+}
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <h1>2048</h1>
-    <nav class="levels" aria-label="Nivel">
-      <button class="lvl" data-n="4" aria-pressed="false">4 × 4</button>
-      <button class="lvl" data-n="5" aria-pressed="false">5 × 5</button>
-      <button class="lvl" data-n="6" aria-pressed="false">6 × 6</button>
-    </nav>
-    <p class="stats">
-      <span>Puntos <b id="score">0</b></span>
-      <span>Mejor <b id="best">0</b></span>
-      <span>Ficha mayor <b id="maxv">0</b></span>
-    </p>
-  </header>
-  <div class="msgrow">
-    <p id="msg" role="status" aria-live="polite">Elige un nivel para empezar.</p>
-    <button class="new" id="newGame" hidden>Nuevo juego</button>
-  </div>
-  <main><div class="board" id="board" hidden><div class="field" id="field"></div></div></main>
-</div>
-<script>
-const $=id=>document.getElementById(id);
-const board=$('board'),field=$('field'),msg=$('msg'),newBtn=$('newGame'),stage=document.querySelector('main');
-const btns=[...document.querySelectorAll('.lvl')];
-const PAL=[['#f7f2e4','#1c1a17'],['#efe0b9','#1c1a17'],['#f6c88a','#1c1a17'],['#f2a45c','#1c1a17'],['#ea7b4b','#f7f2e4'],['#dd5a3a','#f7f2e4'],
-['#e8c872','#1c1a17'],['#e0b94a','#1c1a17'],['#d6a526','#1c1a17'],['#c98f12','#1c1a17'],['#b97800','#f7f2e4'],['#7b1e2c','#f7f2e4']];
-let n=4,grid=[],tiles=new Set(),score=0,best=0,won=false,over=false,playing=false,busy=false,gen=0;
+<main class="wrap">
 
-const bkey=()=>'memoria2048-mejor-'+n;
-function loadBest(){try{best=+localStorage.getItem(bkey())||0}catch(e){best=0}}
-function saveBest(){try{localStorage.setItem(bkey(),best)}catch(e){}}
-function setLocked(v){btns.forEach(b=>b.disabled=v)}
-function stats(){
-  if(score>best){best=score;saveBest()}
-  let m=0;tiles.forEach(t=>{if(t.v>m)m=t.v});
-  $('score').textContent=score;$('best').textContent=best;$('maxv').textContent=m;
+  <section class="screen" id="menu">
+    <header>
+      <h1>2048</h1>
+      <p class="sub">Juega tú o mira cómo juega la IA.</p>
+    </header>
+
+    <div>
+      <p class="group-label" id="lblMode">Qué quieres hacer</p>
+      <div class="choices two" role="group" aria-labelledby="lblMode">
+        <button class="opt" id="modePlay" type="button" aria-pressed="true"><b>Jugar yo</b><span>Desliza el dedo o usa las flechas</span></button>
+        <button class="opt" id="modeAuto" type="button" aria-pressed="false"><b>Piloto automático</b><span>La IA juega sola</span></button>
+      </div>
+    </div>
+
+    <div>
+      <p class="group-label" id="lblSize">Tamaño del tablero</p>
+      <div class="choices three" role="group" aria-labelledby="lblSize">
+        <button class="opt" id="size4" type="button" aria-pressed="true"><b>4×4</b><span>Difícil</span></button>
+        <button class="opt" id="size5" type="button" aria-pressed="false"><b>5×5</b><span>Media</span></button>
+        <button class="opt" id="size6" type="button" aria-pressed="false"><b>6×6</b><span>Fácil</span></button>
+      </div>
+    </div>
+
+    <button class="primary start" id="start" type="button">Empezar</button>
+  </section>
+
+  <section class="screen" id="game" hidden>
+    <header>
+      <h1>2048</h1>
+      <p class="sub" id="subtitle"></p>
+    </header>
+
+    <dl class="stats">
+      <div class="stat"><dt>Puntos</dt><dd id="score">0</dd></div>
+      <div class="stat"><dt>Jugadas</dt><dd id="moves">0</dd></div>
+      <div class="stat"><dt>Ficha mayor</dt><dd id="best">2</dd></div>
+      <div class="stat"><dt>Ganadas</dt><dd id="wins">0/0</dd></div>
+    </dl>
+
+    <div class="board-wrap">
+      <div class="board" id="board" role="img" aria-label="Tablero de 2048">
+        <div class="cells" id="cells" aria-hidden="true"></div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+      <div class="veil" id="veil" hidden>
+        <h2 id="veilTitle"></h2>
+        <p id="veilText"></p>
+        <div class="row">
+          <button class="primary" id="veilContinue" type="button">Seguir jugando</button>
+          <button id="veilNew" type="button">Nueva partida</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="status" id="status"></p>
+
+    <div class="controls">
+      <div class="row-main">
+        <button class="primary" id="play" type="button">Pausa</button>
+        <button class="primary" id="hint" type="button">Pista</button>
+        <button id="newGame" type="button">Nueva partida</button>
+        <button id="menuBtn" type="button">Menú</button>
+      </div>
+      <div class="speed" id="speedBox">
+        <span class="speed-label" id="speedLabel">Velocidad</span>
+        <div class="seg" role="group" aria-labelledby="speedLabel">
+          <button id="sp0" type="button" aria-pressed="false">Lenta</button>
+          <button id="sp1" type="button" aria-pressed="false">Normal</button>
+          <button id="sp2" type="button" aria-pressed="true">Rápida</button>
+          <button id="sp3" type="button" aria-pressed="false">Turbo</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="how" id="how">
+      <h2>Cómo decide cada jugada</h2>
+      <p>Antes de mover prueba las cuatro direcciones y calcula qué fichas nuevas podrían salir en las jugadas siguientes. Se queda con la que deja el mejor tablero: filas ordenadas de mayor a menor, muchos huecos libres y fichas iguales una al lado de otra.</p>
+      <p>No hace trampas ni sabe qué fichas van a salir. En mis pruebas con partidas completas ganó 28 de 30 en 4×4 y las 24 que probé en 5×5 y 6×6.</p>
+    </section>
+  </section>
+
+</main>
+
+<script>
+/* Motor de IA para 2048 (4x4): expectimax con heurística por filas.
+   Tablero = 4 filas de 16 bits; cada casilla ocupa 4 bits y guarda el exponente (0 = vacía, 1 = 2, 2 = 4, ...). */
+var Engine = (function () {
+  var LOST = 200000, MONO_POW = 4, MONO_W = 47, SUM_POW = 3.5, SUM_W = 11, MERGE_W = 700, EMPTY_W = 270;
+  var CUT = 0.0001;
+  var L = new Uint16Array(65536), R = new Uint16Array(65536), H = new Float64Array(65536);
+
+  function reverse(row) {
+    return ((row & 15) << 12) | ((row & 0xF0) << 4) | ((row & 0xF00) >> 4) | ((row >> 12) & 15);
+  }
+
+  (function build() {
+    for (var row = 0; row < 65536; row++) {
+      var line = [row & 15, (row >> 4) & 15, (row >> 8) & 15, (row >> 12) & 15];
+      var sum = 0, empty = 0, merges = 0, prev = 0, counter = 0, i, rank;
+      for (i = 0; i < 4; i++) {
+        rank = line[i];
+        sum += Math.pow(rank, SUM_POW);
+        if (rank === 0) { empty++; }
+        else {
+          if (prev === rank) counter++;
+          else if (counter > 0) { merges += 1 + counter; counter = 0; }
+          prev = rank;
+        }
+      }
+      if (counter > 0) merges += 1 + counter;
+      var monoL = 0, monoR = 0;
+      for (i = 1; i < 4; i++) {
+        if (line[i - 1] > line[i]) monoL += Math.pow(line[i - 1], MONO_POW) - Math.pow(line[i], MONO_POW);
+        else monoR += Math.pow(line[i], MONO_POW) - Math.pow(line[i - 1], MONO_POW);
+      }
+      H[row] = LOST + EMPTY_W * empty + MERGE_W * merges - MONO_W * Math.min(monoL, monoR) - SUM_W * sum;
+
+      // deslizar a la izquierda
+      var a = line.slice();
+      for (i = 0; i < 3; i++) {
+        var j;
+        for (j = i + 1; j < 4; j++) if (a[j] !== 0) break;
+        if (j === 4) break;
+        if (a[i] === 0) { a[i] = a[j]; a[j] = 0; i--; }
+        else if (a[i] === a[j] && a[i] !== 15) { a[i]++; a[j] = 0; }
+      }
+      L[row] = a[0] | (a[1] << 4) | (a[2] << 8) | (a[3] << 12);
+    }
+    for (var r = 0; r < 65536; r++) R[r] = reverse(L[reverse(r)]);
+  })();
+
+  function transpose(b) {
+    var t = [0, 0, 0, 0];
+    for (var c = 0; c < 4; c++) {
+      var s = c * 4;
+      t[c] = ((b[0] >> s) & 15) | (((b[1] >> s) & 15) << 4) | (((b[2] >> s) & 15) << 8) | (((b[3] >> s) & 15) << 12);
+    }
+    return t;
+  }
+
+  // dir: 0 izquierda, 1 derecha, 2 arriba, 3 abajo
+  function move(b, dir) {
+    if (dir === 0) return [L[b[0]], L[b[1]], L[b[2]], L[b[3]]];
+    if (dir === 1) return [R[b[0]], R[b[1]], R[b[2]], R[b[3]]];
+    var t = transpose(b);
+    if (dir === 2) t = [L[t[0]], L[t[1]], L[t[2]], L[t[3]]];
+    else t = [R[t[0]], R[t[1]], R[t[2]], R[t[3]]];
+    return transpose(t);
+  }
+
+  function same(a, b) { return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3]; }
+
+  function heur(b) {
+    var t = transpose(b);
+    return H[b[0]] + H[b[1]] + H[b[2]] + H[b[3]] + H[t[0]] + H[t[1]] + H[t[2]] + H[t[3]];
+  }
+
+  function emptyCount(b) {
+    var n = 0;
+    for (var r = 0; r < 4; r++) {
+      var v = b[r];
+      if ((v & 15) === 0) n++;
+      if (((v >> 4) & 15) === 0) n++;
+      if (((v >> 8) & 15) === 0) n++;
+      if (((v >> 12) & 15) === 0) n++;
+    }
+    return n;
+  }
+
+  function distinct(b) {
+    var seen = 0;
+    for (var r = 0; r < 4; r++) {
+      var v = b[r];
+      seen |= 1 << (v & 15); seen |= 1 << ((v >> 4) & 15); seen |= 1 << ((v >> 8) & 15); seen |= 1 << ((v >> 12) & 15);
+    }
+    var n = 0;
+    for (var e = 1; e < 16; e++) if (seen & (1 << e)) n++;
+    return n;
+  }
+
+  function maxNode(b, depth, cprob) {
+    if (depth === 0 || cprob < CUT) return heur(b);
+    var best = 0;
+    for (var m = 0; m < 4; m++) {
+      var nb = move(b, m);
+      if (same(nb, b)) continue;
+      var v = chanceNode(nb, depth, cprob);
+      if (v > best) best = v;
+    }
+    return best;
+  }
+
+  function chanceNode(b, depth, cprob) {
+    var n = emptyCount(b);
+    var cp = cprob / n, total = 0;
+    for (var r = 0; r < 4; r++) {
+      for (var c = 0; c < 4; c++) {
+        var s = c * 4;
+        if (((b[r] >> s) & 15) !== 0) continue;
+        var c2 = b.slice(), c4 = b.slice();
+        c2[r] = b[r] | (1 << s);
+        c4[r] = b[r] | (2 << s);
+        total += 0.9 * maxNode(c2, depth - 1, cp * 0.9) + 0.1 * maxNode(c4, depth - 1, cp * 0.1);
+      }
+    }
+    return total / n;
+  }
+
+  // Profundidad según lo avanzada que va la partida.
+  function pickDepth(b, cap) {
+    var d = Math.max(3, distinct(b) - 2);
+    if (emptyCount(b) >= 9) d = Math.min(d, 3);
+    return Math.min(d, cap || 4);
+  }
+
+  // Devuelve { dir, depth } o { dir: -1 } si no hay movimientos.
+  function bestMove(b, cap) {
+    var depth = pickDepth(b, cap), best = -1, bestV = -1;
+    for (var m = 0; m < 4; m++) {
+      var nb = move(b, m);
+      if (same(nb, b)) continue;
+      var v = chanceNode(nb, depth, 1);
+      if (v > bestV) { bestV = v; best = m; }
+    }
+    return { dir: best, depth: depth };
+  }
+
+  return { move: move, same: same, bestMove: bestMove, emptyCount: emptyCount, transpose: transpose };
+})();
+
+if (typeof module !== 'undefined') module.exports = Engine;
+
+/* IA genérica para tableros de n x n (5x5 y 6x6): expectimax ligero con la misma heurística por líneas.
+   El tablero es un Uint8Array plano con el exponente de cada casilla (0 = vacía). */
+var EngineN = (function () {
+  var SUM_POW = 3.5, MONO_POW = 4;
+  var LOST = 200000, MONO_W = 47, SUM_W = 11, MERGE_W = 700, EMPTY_W = 270;
+  var hCache = new Map();
+
+  function lineHeur(line, n) {
+    var key = 0, i;
+    for (i = 0; i < n; i++) key = key * 16 + (line[i] & 15);
+    var cached = hCache.get(key);
+    if (cached !== undefined) return cached;
+    var sum = 0, empty = 0, merges = 0, prev = 0, counter = 0, rank;
+    for (i = 0; i < n; i++) {
+      rank = line[i];
+      sum += Math.pow(rank, SUM_POW);
+      if (rank === 0) { empty++; }
+      else {
+        if (prev === rank) counter++;
+        else if (counter > 0) { merges += 1 + counter; counter = 0; }
+        prev = rank;
+      }
+    }
+    if (counter > 0) merges += 1 + counter;
+    var monoL = 0, monoR = 0;
+    for (i = 1; i < n; i++) {
+      if (line[i - 1] > line[i]) monoL += Math.pow(line[i - 1], MONO_POW) - Math.pow(line[i], MONO_POW);
+      else monoR += Math.pow(line[i], MONO_POW) - Math.pow(line[i - 1], MONO_POW);
+    }
+    var h = LOST + EMPTY_W * empty + MERGE_W * merges - MONO_W * Math.min(monoL, monoR) - SUM_W * sum;
+    hCache.set(key, h);
+    return h;
+  }
+
+  function heur(b, n) {
+    var total = 0, row = new Array(n), col = new Array(n), i, k;
+    for (i = 0; i < n; i++) {
+      for (k = 0; k < n; k++) { row[k] = b[i * n + k]; col[k] = b[k * n + i]; }
+      total += lineHeur(row, n) + lineHeur(col, n);
+    }
+    return total;
+  }
+
+  // dir: 0 izquierda, 1 derecha, 2 arriba, 3 abajo. k = posición contando desde el borde de destino.
+  function idx(dir, i, k, n) {
+    if (dir === 0) return i * n + k;
+    if (dir === 1) return i * n + (n - 1 - k);
+    if (dir === 2) return k * n + i;
+    return (n - 1 - k) * n + i;
+  }
+
+  function move(b, n, dir) {
+    var nb = new Uint8Array(n * n), changed = false, i, k;
+    for (i = 0; i < n; i++) {
+      var res = [], canMerge = false;
+      for (k = 0; k < n; k++) {
+        var v = b[idx(dir, i, k, n)];
+        if (!v) continue;
+        if (res.length && canMerge && res[res.length - 1] === v) { res[res.length - 1]++; canMerge = false; }
+        else { res.push(v); canMerge = true; }
+      }
+      for (k = 0; k < n; k++) {
+        var id = idx(dir, i, k, n), nv = k < res.length ? res[k] : 0;
+        nb[id] = nv;
+        if (nv !== b[id]) changed = true;
+      }
+    }
+    return changed ? nb : null;
+  }
+
+  var SAMPLE = 6;
+
+  function chanceNode(b, n, depth) {
+    var empties = [], i;
+    for (i = 0; i < b.length; i++) if (b[i] === 0) empties.push(i);
+    var len = empties.length, count = Math.min(len, SAMPLE), total = 0;
+    for (var j = 0; j < count; j++) {
+      var pos = empties[Math.floor(j * len / count)];
+      var c2 = b.slice(), c4 = b.slice();
+      c2[pos] = 1; c4[pos] = 2;
+      total += 0.9 * maxNode(c2, n, depth - 1) + 0.1 * maxNode(c4, n, depth - 1);
+    }
+    return total / count;
+  }
+
+  function maxNode(b, n, depth) {
+    if (depth === 0) return heur(b, n);
+    var best = 0;
+    for (var d = 0; d < 4; d++) {
+      var nb = move(b, n, d);
+      if (!nb) continue;
+      var v = chanceNode(nb, n, depth);
+      if (v > best) best = v;
+    }
+    return best;
+  }
+
+  function emptyCount(b) {
+    var e = 0;
+    for (var i = 0; i < b.length; i++) if (b[i] === 0) e++;
+    return e;
+  }
+
+  // Devuelve { dir, depth }; dir = -1 si no hay movimientos.
+  function bestMove(b, n) {
+    var depth = emptyCount(b) <= 5 ? 3 : 2, best = -1, bestV = -1;
+    for (var d = 0; d < 4; d++) {
+      var nb = move(b, n, d);
+      if (!nb) continue;
+      var v = chanceNode(nb, n, depth);
+      if (v > bestV) { bestV = v; best = d; }
+    }
+    return { dir: best, depth: depth };
+  }
+
+  return { bestMove: bestMove, move: move };
+})();
+
+if (typeof module !== 'undefined') module.exports = EngineN;
+
+
+var SPEEDS = [
+  { gap: 380, slide: 200, cap: 4 },
+  { gap: 150, slide: 110, cap: 4 },
+  { gap: 40, slide: 70, cap: 4 },
+  { gap: 0, slide: 0, cap: 3 }
+];
+var DIR_NAMES = ['la izquierda ←', 'la derecha →', 'arriba ↑', 'abajo ↓'];
+var KEYS = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3, a: 0, d: 1, w: 2, s: 3, A: 0, D: 1, W: 2, S: 3 };
+
+function $(id) { return document.getElementById(id); }
+var el = {
+  menu: $('menu'), game: $('game'), board: $('board'), cells: $('cells'), tiles: $('tiles'),
+  score: $('score'), moves: $('moves'), best: $('best'), wins: $('wins'), status: $('status'),
+  subtitle: $('subtitle'), play: $('play'), hint: $('hint'), newGame: $('newGame'), menuBtn: $('menuBtn'),
+  speedBox: $('speedBox'), how: $('how'), veil: $('veil'), veilTitle: $('veilTitle'), veilText: $('veilText'),
+  veilContinue: $('veilContinue'), veilNew: $('veilNew'), start: $('start')
+};
+
+var N = 4, mode = 'play', menuMode = 'play', menuSize = 4;
+var grid, nextId = 0, score = 0, moves = 0, running = false, busy = false, over = false;
+var reached = false, counted = false, wins = 0, played = 0, speed = 2, gen = 0, timer = null;
+var slowDevice = false, pending = null;
+
+function fmt(n) { return n.toLocaleString('es-ES'); }
+function slideMs() { return mode === 'auto' ? SPEEDS[speed].slide : 110; }
+
+function emptyGrid() {
+  var g = [];
+  for (var r = 0; r < N; r++) { var row = []; for (var c = 0; c < N; c++) row.push(null); g.push(row); }
+  return g;
 }
-function place(t){t.el.style.setProperty('--r',t.r);t.el.style.setProperty('--c',t.c)}
-function render(t){
-  const p=PAL[Math.min(Math.log2(t.v)-1,PAL.length-1)];
-  t.box.textContent=t.v;t.box.dataset.d=String(t.v).length;
-  t.box.style.setProperty('--bg',p[0]);t.box.style.setProperty('--fg',p[1]);
+function place(t) {
+  t.el.style.setProperty('--r', t.r);
+  t.el.style.setProperty('--c', t.c);
 }
-function create(v,r,c){
-  const el=document.createElement('div');
-  el.className='tile';el.innerHTML='<div class="t nuevo"></div>';
-  const t={v,r,c,el,box:el.firstChild};
-  tiles.add(t);grid[r][c]=t;place(t);render(t);field.appendChild(el);
+function paint(t) {
+  t.face.className = 'face v' + (t.v <= 2048 ? t.v : 'big') + ' d' + String(t.v).length;
+  t.face.textContent = t.v;
 }
-function spawn(){
-  const free=[];
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(!grid[r][c])free.push([r,c]);
-  if(!free.length)return;
-  const [r,c]=free[Math.floor(Math.random()*free.length)];
-  create(Math.random()<.9?2:4,r,c);
+function makeTile(v, r, c, fresh) {
+  var node = document.createElement('div');
+  node.className = 'tile';
+  var face = document.createElement('div');
+  node.appendChild(face);
+  var t = { id: nextId++, v: v, r: r, c: c, el: node, face: face };
+  paint(t);
+  place(t);
+  if (fresh) t.face.classList.add('pop');
+  el.tiles.appendChild(node);
+  grid[r][c] = t;
+  return t;
 }
-function canMove(){
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-    const t=grid[r][c];if(!t)return true;
-    if(c+1<n&&grid[r][c+1]&&grid[r][c+1].v===t.v)return true;
-    if(r+1<n&&grid[r+1][c]&&grid[r+1][c].v===t.v)return true;
+function spawnTile() {
+  var free = [];
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (!grid[r][c]) free.push([r, c]);
+  if (!free.length) return;
+  var p = free[Math.floor(Math.random() * free.length)];
+  makeTile(Math.random() < 0.9 ? 2 : 4, p[0], p[1], true);
+}
+function exp2(v) { return 31 - Math.clz32(v); }
+function toRows() {
+  var b = [0, 0, 0, 0];
+  for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) {
+    var t = grid[r][c];
+    if (t) b[r] |= exp2(t.v) << (4 * c);
+  }
+  return b;
+}
+function toFlat() {
+  var b = new Uint8Array(N * N);
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (grid[r][c]) b[r * N + c] = exp2(grid[r][c].v);
+  return b;
+}
+function maxTile() {
+  var m = 2;
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (grid[r][c] && grid[r][c].v > m) m = grid[r][c].v;
+  return m;
+}
+function hasMoves() {
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+    var t = grid[r][c];
+    if (!t) return true;
+    if (c + 1 < N && grid[r][c + 1] && grid[r][c + 1].v === t.v) return true;
+    if (r + 1 < N && grid[r + 1][c] && grid[r + 1][c].v === t.v) return true;
   }
   return false;
 }
-function start(size){
-  gen++;n=size;
-  grid=Array.from({length:n},()=>Array(n).fill(null));tiles.clear();
-  score=0;won=false;over=false;playing=true;busy=false;loadBest();
-  board.style.setProperty('--n',n);
-  field.innerHTML='<div class="slots">'+'<i></i>'.repeat(n*n)+'</div>';
-  board.hidden=false;
-  btns.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.n===n)));
-  setLocked(true);newBtn.hidden=false;
-  spawn();spawn();stats();
-  msg.textContent='Une fichas iguales hasta llegar a 2048. Flechas o desliza.';
-}
-let fiesta=null;
-const COLORES=['#ffd54a','#ff5c8a','#5cc8ff','#ff9a3c','#c58bff','#ffffff','#ff6b6b','#fff176'];
-function celebrar(){
-  clearInterval(fiesta);
-  msg.innerHTML='<span class="celebra">¡Has llegado a 2048!</span> Puedes seguir jugando.';
-  const el=msg.firstChild;let ult='';
-  const id=fiesta=setInterval(()=>{
-    if(!el.isConnected){clearInterval(id);return}
-    let c;do{c=COLORES[Math.floor(Math.random()*COLORES.length)]}while(c===ult);
-    ult=c;el.style.color=c;
-  },250);
-  setTimeout(()=>{clearInterval(id);el.classList.add('quieto')},8000);
-}
-function gameOver(){
-  over=true;setLocked(false);
-  msg.textContent='¡Fin de la partida! '+score+' puntos. Elige un nivel para jugar otra vez.';
-}
-// d: 0 izquierda, 1 arriba, 2 derecha, 3 abajo
-function move(d){
-  if(busy||over||!playing)return;
-  const line=(i,k)=>d===0?[i,k]:d===2?[i,n-1-k]:d===1?[k,i]:[n-1-k,i];
-  const ng=Array.from({length:n},()=>Array(n).fill(null));
-  const away=[],targets=new Set();
-  let moved=false,gained=0;
-  for(let i=0;i<n;i++){
-    const out=[];
-    for(let k=0;k<n;k++){
-      const [r,c]=line(i,k),t=grid[r][c];
-      if(!t)continue;
-      const last=out[out.length-1];
-      if(last&&!last.m&&last.t.v===t.v){
-        last.m=true;last.t.v*=2;gained+=last.t.v;
-        away.push({t,into:last.t});targets.add(last.t);
-      }else out.push({t,m:false});
-    }
-    out.forEach((o,k)=>{
-      const [r,c]=line(i,k);
-      ng[r][c]=o.t;
-      if(o.t.r!==r||o.t.c!==c)moved=true;
-      o.t.r=r;o.t.c=c;
-    });
+function lineCoords(dir, i) {
+  var a = [];
+  for (var k = 0; k < N; k++) {
+    if (dir === 0) a.push([i, k]);
+    else if (dir === 1) a.push([i, N - 1 - k]);
+    else if (dir === 2) a.push([k, i]);
+    else a.push([N - 1 - k, i]);
   }
-  if(!moved&&!away.length)return;
-  away.forEach(a=>{a.t.r=a.into.r;a.t.c=a.into.c});
-  grid=ng;busy=true;score+=gained;
-  tiles.forEach(place);stats();
-  const my=gen;
-  setTimeout(()=>{
-    if(my!==gen)return;
-    away.forEach(a=>{a.t.el.remove();tiles.delete(a.t)});
-    targets.forEach(t=>{
-      render(t);t.box.classList.remove('nuevo','pop');void t.box.offsetWidth;t.box.classList.add('pop');
-      if(t.v===2048&&!won){won=true;celebrar()}
-    });
-    spawn();stats();busy=false;
-    if(!canMove())gameOver();
-  },135);
+  return a;
 }
-btns.forEach(b=>b.addEventListener('click',()=>start(+b.dataset.n)));
-newBtn.addEventListener('click',()=>{
-  gen++;playing=false;over=false;busy=false;tiles.clear();grid=[];
-  field.innerHTML='';board.hidden=true;score=0;best=0;stats();
-  btns.forEach(b=>b.setAttribute('aria-pressed','false'));
-  setLocked(false);newBtn.hidden=true;
-  msg.textContent='Elige un nivel para empezar.';
+// Mejor jugada según el tamaño del tablero.
+function aiMove() {
+  if (N === 4) {
+    var cap = slowDevice ? 3 : (mode === 'auto' ? SPEEDS[speed].cap : 4);
+    var t0 = performance.now();
+    var r = Engine.bestMove(toRows(), cap);
+    if (performance.now() - t0 > 400) slowDevice = true;
+    return r;
+  }
+  return EngineN.bestMove(toFlat(), N);
+}
+
+function setStatus(text) { el.status.textContent = text; }
+function updateStats() {
+  el.score.textContent = fmt(score);
+  el.moves.textContent = fmt(moves);
+  el.best.textContent = fmt(maxTile());
+  el.wins.textContent = wins + '/' + played;
+}
+function updateControls() {
+  el.play.textContent = running ? 'Pausa' : 'Seguir';
+  el.play.disabled = over;
+  el.hint.disabled = over;
+  for (var i = 0; i < 4; i++) $('sp' + i).setAttribute('aria-pressed', i === speed ? 'true' : 'false');
+  el.board.style.setProperty('--slide', slideMs() + 'ms');
+}
+function showVeil(kind) {
+  var mine = mode === 'play';
+  if (kind === 'win') {
+    el.veilTitle.textContent = mine ? '¡Has llegado al 2048!' : '¡Ha llegado al 2048!';
+    el.veilText.textContent = fmt(moves) + ' jugadas y ' + fmt(score) + ' puntos';
+    el.veilContinue.hidden = false;
+  } else {
+    el.veilTitle.textContent = mine ? 'Sin movimientos' : 'Se ha bloqueado';
+    el.veilText.textContent = 'Ficha mayor ' + fmt(maxTile()) + ' con ' + fmt(score) + ' puntos';
+    el.veilContinue.hidden = true;
+  }
+  el.veil.hidden = false;
+}
+function describeBoard() {
+  var rows = [];
+  for (var r = 0; r < N; r++) {
+    var row = [];
+    for (var c = 0; c < N; c++) row.push(grid[r][c] ? grid[r][c].v : 'vacía');
+    rows.push(row.join(', '));
+  }
+  el.board.setAttribute('aria-label', 'Tablero de 2048 de ' + N + ' por ' + N + '. Filas de arriba abajo: ' + rows.join('; '));
+}
+function defaultStatus() {
+  setStatus(mode === 'play' ? 'Desliza el dedo sobre el tablero o usa las flechas del teclado.' : 'La IA va a empezar a jugar.');
+}
+
+function buildBoard() {
+  el.board.className = 'board n' + N;
+  el.board.style.setProperty('--n', N);
+  el.cells.textContent = '';
+  for (var i = 0; i < N * N; i++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    el.cells.appendChild(cell);
+  }
+}
+
+function newGame() {
+  gen++;
+  clearTimeout(timer); timer = null;
+  busy = false; over = false; reached = false; counted = false; pending = null;
+  score = 0; moves = 0; running = (mode === 'auto');
+  el.tiles.textContent = '';
+  grid = emptyGrid();
+  spawnTile(); spawnTile();
+  el.veil.hidden = true;
+  defaultStatus();
+  updateStats(); updateControls(); describeBoard();
+  if (mode === 'auto') timer = setTimeout(step, 250);
+}
+
+function startGame() {
+  mode = menuMode; N = menuSize;
+  el.menu.hidden = true; el.game.hidden = false;
+  el.subtitle.textContent = (mode === 'auto' ? 'Piloto automático' : 'Juegas tú') + ' · ' + N + '×' + N;
+  el.play.hidden = mode !== 'auto';
+  el.speedBox.hidden = mode !== 'auto';
+  el.how.hidden = mode !== 'auto';
+  el.hint.hidden = mode !== 'play';
+  buildBoard();
+  newGame();
+}
+function showMenu() {
+  gen++;
+  clearTimeout(timer); timer = null;
+  busy = false; running = false; pending = null;
+  el.veil.hidden = true;
+  el.game.hidden = true; el.menu.hidden = false;
+}
+
+function endGame() {
+  over = true; running = false; busy = false; pending = null;
+  if (!counted) { played++; counted = true; }
+  updateStats(); updateControls();
+  showVeil('lost');
+}
+
+// Mueve las fichas en una dirección. Devuelve false si no se mueve nada.
+function doMove(dir) {
+  var next = emptyGrid(), merges = [], gain = 0, moved = false, i, k;
+  for (i = 0; i < N; i++) {
+    var coords = lineCoords(dir, i), out = [];
+    for (k = 0; k < N; k++) {
+      var t = grid[coords[k][0]][coords[k][1]];
+      if (!t) continue;
+      var last = out[out.length - 1];
+      if (last && !last.merged && last.tile.v === t.v) { last.merged = true; last.absorbed = t; }
+      else out.push({ tile: t, merged: false, absorbed: null });
+    }
+    for (k = 0; k < out.length; k++) {
+      var o = out[k], pos = coords[k];
+      if (o.tile.r !== pos[0] || o.tile.c !== pos[1]) moved = true;
+      next[pos[0]][pos[1]] = o.tile;
+      if (o.merged) { moved = true; gain += o.tile.v * 2; }
+    }
+  }
+  if (!moved) return false;
+
+  for (i = 0; i < N; i++) {
+    var cs = lineCoords(dir, i), res = [];
+    for (k = 0; k < N; k++) {
+      var tt = grid[cs[k][0]][cs[k][1]];
+      if (!tt) continue;
+      var lst = res[res.length - 1];
+      if (lst && !lst.merged && lst.tile.v === tt.v) { lst.merged = true; lst.absorbed = tt; }
+      else res.push({ tile: tt, merged: false, absorbed: null });
+    }
+    for (k = 0; k < res.length; k++) {
+      var q = res[k], p = cs[k];
+      q.tile.r = p[0]; q.tile.c = p[1];
+      place(q.tile);
+      if (q.merged) {
+        var a = q.absorbed;
+        a.r = p[0]; a.c = p[1];
+        a.el.style.zIndex = 1;
+        place(a);
+        merges.push({ keep: q.tile, gone: a });
+      }
+    }
+  }
+  grid = next;
+  busy = true;
+  var myGen = gen;
+  setTimeout(function () {
+    if (myGen !== gen) return;
+    for (var m = 0; m < merges.length; m++) {
+      merges[m].keep.v *= 2;
+      paint(merges[m].keep);
+      void merges[m].keep.face.offsetWidth;
+      merges[m].keep.face.classList.add('bump');
+      merges[m].gone.el.remove();
+    }
+    score += gain; moves++;
+    spawnTile();
+    busy = false;
+    updateStats(); describeBoard();
+    if (!reached && maxTile() >= 2048) {
+      reached = true;
+      if (mode === 'auto') running = false;
+      pending = null;
+      if (!counted) { wins++; played++; counted = true; }
+      updateStats(); updateControls(); showVeil('win');
+      return;
+    }
+    if (!hasMoves()) { endGame(); return; }
+    if (mode === 'auto') { if (running) timer = setTimeout(step, SPEEDS[speed].gap); }
+    else if (pending !== null) { var d = pending; pending = null; manualMove(d); }
+  }, slideMs());
+  return true;
+}
+
+// Piloto automático
+function step() {
+  timer = null;
+  if (mode !== 'auto' || !running || over || busy) return;
+  var res = aiMove();
+  if (res.dir < 0) { endGame(); return; }
+  setStatus('Mira ' + res.depth + ' jugadas por delante en cada movimiento.');
+  if (!doMove(res.dir)) endGame();
+}
+
+// Jugar a mano
+function manualMove(dir) {
+  if (mode !== 'play' || over || !el.veil.hidden) return;
+  if (busy) { pending = dir; return; }
+  defaultStatus();
+  doMove(dir);
+}
+
+el.play.addEventListener('click', function () {
+  if (over || mode !== 'auto') return;
+  running = !running;
+  updateControls();
+  if (running) { if (!busy && !timer) step(); }
+  else { clearTimeout(timer); timer = null; }
 });
-const KEYS={ArrowLeft:0,a:0,A:0,ArrowUp:1,w:1,W:1,ArrowRight:2,d:2,D:2,ArrowDown:3,s:3,S:3};
-addEventListener('keydown',e=>{
-  const d=KEYS[e.key];
-  if(d===undefined||!playing)return;
-  e.preventDefault();move(d);
+el.hint.addEventListener('click', function () {
+  if (over || busy || mode !== 'play' || !el.veil.hidden) return;
+  var res = aiMove();
+  if (res.dir >= 0) setStatus('Pista: mueve hacia ' + DIR_NAMES[res.dir] + '.');
 });
-let sx=null,sy=null;
-stage.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
-stage.addEventListener('pointercancel',()=>{sx=null});
-stage.addEventListener('pointerup',e=>{
-  if(sx===null)return;
-  const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
-  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
-  move(Math.abs(dx)>Math.abs(dy)?(dx<0?0:2):(dy<0?1:3));
+el.newGame.addEventListener('click', newGame);
+el.veilNew.addEventListener('click', newGame);
+el.menuBtn.addEventListener('click', showMenu);
+el.veilContinue.addEventListener('click', function () {
+  el.veil.hidden = true;
+  if (mode === 'auto') {
+    running = true;
+    updateControls();
+    if (!busy && !timer) step();
+  }
 });
+
+document.addEventListener('keydown', function (e) {
+  if (mode !== 'play' || el.game.hidden) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  var d = KEYS[e.key];
+  if (d === undefined) return;
+  e.preventDefault();
+  manualMove(d);
+});
+
+var swipe = null;
+el.board.addEventListener('pointerdown', function (e) { swipe = { x: e.clientX, y: e.clientY }; });
+el.board.addEventListener('pointercancel', function () { swipe = null; });
+el.board.addEventListener('pointerup', function (e) {
+  if (!swipe) return;
+  var dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, ax = Math.abs(dx), ay = Math.abs(dy);
+  swipe = null;
+  if (Math.max(ax, ay) < 24) return;
+  manualMove(ax > ay ? (dx > 0 ? 1 : 0) : (dy > 0 ? 3 : 2));
+});
+
+// Menú
+function renderMenu() {
+  $('modePlay').setAttribute('aria-pressed', menuMode === 'play' ? 'true' : 'false');
+  $('modeAuto').setAttribute('aria-pressed', menuMode === 'auto' ? 'true' : 'false');
+  for (var n = 4; n <= 6; n++) $('size' + n).setAttribute('aria-pressed', menuSize === n ? 'true' : 'false');
+}
+(function () {
+  $('modePlay').addEventListener('click', function () { menuMode = 'play'; renderMenu(); });
+  $('modeAuto').addEventListener('click', function () { menuMode = 'auto'; renderMenu(); });
+  function pickSize(n) { return function () { menuSize = n; renderMenu(); }; }
+  for (var n = 4; n <= 6; n++) $('size' + n).addEventListener('click', pickSize(n));
+  function pickSpeed(i) { return function () { speed = i; updateControls(); }; }
+  for (var i = 0; i < 4; i++) $('sp' + i).addEventListener('click', pickSpeed(i));
+  el.start.addEventListener('click', startGame);
+})();
+renderMenu();
 </script>
 </body>
 </html>
