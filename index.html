@@ -47,7 +47,10 @@ transform:translate(calc(var(--c) * (100% + var(--g))),calc(var(--r) * (100% + v
 .t.pop{animation:pop .16s ease-out}
 @keyframes aparece{from{transform:scale(.3);opacity:0}}
 @keyframes pop{50%{transform:scale(1.15)}}
-@media (prefers-reduced-motion:reduce){.tile{transition:none}.t{animation:none!important}}
+.celebra{font-weight:900;animation:parpadeo .5s steps(1) infinite}
+.celebra.quieto{animation:none}
+@keyframes parpadeo{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}.t{animation:none!important}.celebra{animation:none}}
 </style>
 </head>
 <body>
@@ -127,6 +130,19 @@ function start(size){
   spawn();spawn();stats();
   msg.textContent='Une fichas iguales hasta llegar a 2048. Flechas o desliza.';
 }
+let fiesta=null;
+const COLORES=['#ffd54a','#ff5c8a','#5cc8ff','#ff9a3c','#c58bff','#ffffff','#ff6b6b','#fff176'];
+function celebrar(){
+  clearInterval(fiesta);
+  msg.innerHTML='<span class="celebra">¡Has llegado a 2048!</span> Puedes seguir jugando.';
+  const el=msg.firstChild;let ult='';
+  const id=fiesta=setInterval(()=>{
+    if(!el.isConnected){clearInterval(id);return}
+    let c;do{c=COLORES[Math.floor(Math.random()*COLORES.length)]}while(c===ult);
+    ult=c;el.style.color=c;
+  },250);
+  setTimeout(()=>{clearInterval(id);el.classList.add('quieto')},8000);
+}
 function gameOver(){
   over=true;setLocked(false);
   msg.textContent='¡Fin de la partida! '+score+' puntos. Elige un nivel para jugar otra vez.';
@@ -166,7 +182,7 @@ function move(d){
     away.forEach(a=>{a.t.el.remove();tiles.delete(a.t)});
     targets.forEach(t=>{
       render(t);t.box.classList.remove('nuevo','pop');void t.box.offsetWidth;t.box.classList.add('pop');
-      if(t.v===2048&&!won){won=true;msg.textContent='¡Has llegado a 2048! Puedes seguir jugando.'}
+      if(t.v===2048&&!won){won=true;celebrar()}
     });
     spawn();stats();busy=false;
     if(!canMove())gameOver();
