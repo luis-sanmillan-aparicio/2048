@@ -877,5 +877,75 @@ function renderMenu() {
 })();
 renderMenu();
 </script>
+<!-- Doble confirmación -->
+<style>
+#ask { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); padding: 20px; width: min(320px, 90vw); text-align: center; }
+#ask::backdrop { background: rgba(0, 0, 0, 0.55); }
+#ask p { margin: 0 0 16px; font-size: 17px; }
+#ask div { display: flex; justify-content: center; gap: 12px; touch-action: manipulation; }
+#ask button { flex: 1; }
+</style>
+<dialog id="ask" aria-labelledby="askText">
+  <p id="askText"></p>
+  <div id="askRow">
+    <button type="button" id="askYes">Seguro</button>
+    <button type="button" id="askNo" class="primary">Cancelar</button>
+  </div>
+</dialog>
+<script>
+(function () {
+  var dlg = $('ask'), text = $('askText'), row = $('askRow'), yes = $('askYes'), no = $('askNo');
+  var action = null, second = false, resume = false;
+
+  // Se ejecuta antes que los botones originales y frena el toque si la partida está avanzada.
+  window.addEventListener('click', function (e) {
+    var b = e.target.closest('#newGame, #menuBtn, #veilNew');
+    if (!b || over || maxTile() <= 64) return;
+    e.stopPropagation();
+    var menu = b.id === 'menuBtn';
+    action = menu ? showMenu : newGame;
+    second = false;
+    text.textContent = '¿Seguro que quieres pulsar ' + (menu ? 'Menú' : 'Nueva partida') + '?';
+    row.appendChild(yes); row.appendChild(no);
+    // El piloto automático se detiene mientras decides.
+    resume = running;
+    running = false;
+    clearTimeout(timer); timer = null;
+    dlg.showModal();
+    no.focus();
+  }, true);
+
+  // Con el aviso abierto, las flechas no mueven fichas.
+  window.addEventListener('keydown', function (e) { if (dlg.open) e.stopPropagation(); }, true);
+
+  yes.addEventListener('click', function () {
+    if (!second) {
+      second = true;
+      text.textContent = '¿Seguro de verdad?';
+      row.appendChild(yes); // cambia de sitio: un doble toque cae en Cancelar
+      no.focus();
+      return;
+    }
+    resume = false;
+    dlg.close();
+    action();
+  });
+  no.addEventListener('click', function () { dlg.close(); });
+
+  dlg.addEventListener('close', function () {
+    if (!resume || over || !el.veil.hidden) return;
+    resume = false;
+    running = true;
+    updateControls();
+    if (!busy && !timer) step();
+  });
+})();
+</script>
+</body>
+</html>
+
+})();
+renderMenu();
+</script>
 </body>
 </html>
