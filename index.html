@@ -941,6 +941,45 @@ renderMenu();
   });
 })();
 </script>
+<!-- Cronómetro de la partida -->
+<style>
+.title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#clock { font-family: var(--font-head); font-weight: 700; font-size: calc((clamp(30px, 8vw, 40px) + 20px) / 2); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+<script>
+(function () {
+  var h1 = el.game.querySelector('h1');
+  var row = document.createElement('div');
+  var clock = document.createElement('span');
+  row.className = 'title-row';
+  clock.id = 'clock';
+  clock.setAttribute('role', 'timer');
+  h1.parentNode.insertBefore(row, h1);
+  row.appendChild(h1);
+  row.appendChild(clock);
+
+  var total = 0, last = performance.now(), game = -1, counting = false;
+
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+
+  function tick() {
+    var now = performance.now();
+    // Partida nueva: a cero.
+    if (gen !== game) { game = gen; total = 0; counting = false; }
+    // Tope de 1 s: si el iPhone congela la página, ese hueco no se suma.
+    if (counting) total += Math.min(now - last, 1000);
+    last = now;
+    counting = !document.hidden && !el.game.hidden && !over && el.veil.hidden &&
+      !$('ask').open && (mode === 'play' || running);
+    var s = Math.floor(total / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    clock.textContent = (h ? h + ':' + two(m) : m) + ':' + two(s % 60);
+  }
+
+  tick();
+  setInterval(tick, 200);
+  document.addEventListener('visibilitychange', tick);
+})();
+</script>
 </body>
 </html>
 
