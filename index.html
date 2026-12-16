@@ -975,11 +975,85 @@ renderMenu();
     clock.textContent = (h ? h + ':' + two(m) : m) + ':' + two(s % 60);
   }
 
+  // Permite guardar y recuperar el tiempo.
+  window.gameClock = {
+    get: function () { return total; },
+    set: function (ms) { game = gen; total = ms; counting = false; tick(); }
+  };
+
   tick();
   setInterval(tick, 200);
   document.addEventListener('visibilitychange', tick);
 })();
 </script>
+<!-- Guardar y continuar la partida -->
+<style>
+#cont { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); padding: 20px; width: min(320px, 90vw); text-align: center; }
+#cont::backdrop { background: rgba(0, 0, 0, 0.55); }
+#cont p { margin: 0 0 16px; font-size: 17px; }
+#cont div { display: flex; justify-content: center; gap: 12px; }
+#cont button { flex: 1; }
+</style>
+<dialog id="cont" aria-labelledby="contText">
+  <p id="contText">¿Continuar la última partida?</p>
+  <div>
+    <button type="button" id="contNo">Nueva partida</button>
+    <button type="button" id="contYes" class="primary">Continuar</button>
+  </div>
+</dialog>
+<script>
+(function () {
+  var KEY = 'partida2048';
+
+  function save() {
+    if (el.game.hidden || busy) return;
+    try {
+      if (over) { localStorage.removeItem(KEY); return; }
+      // Sin jugadas no se pisa la partida anterior.
+      if (!moves) return;
+      var cells = [];
+      for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) cells.push(grid[r][c] ? grid[r][c].v : 0);
+      localStorage.setItem(KEY, JSON.stringify({
+        n: N, mode: mode, speed: speed, cells: cells, score: score, moves: moves,
+        reached: reached, counted: counted, wins: wins, played: played, time: gameClock.get()
+      }));
+    } catch (e) {}
+  }
+
+  // Guarda tras cada jugada, cada segundo (reloj) y al salir.
+  var describe = describeBoard;
+  describeBoard = function () { describe(); queueMicrotask(save); };
+  setInterval(save, 1000);
+  document.addEventListener('visibilitychange', save);
+  window.addEventListener('pagehide', save);
+
+  var s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!s || !s.cells || s.cells.length !== s.n * s.n) return;
+
+  var dlg = $('cont');
+  $('contNo').addEventListener('click', function () { dlg.close(); });
+  $('contYes').addEventListener('click', function () {
+    dlg.close();
+    menuMode = s.mode; menuSize = s.n; speed = s.speed;
+    renderMenu();
+    startGame();
+    // El piloto automático vuelve en pausa.
+    clearTimeout(timer); timer = null;
+    running = false;
+    el.tiles.textContent = '';
+    grid = emptyGrid();
+    s.cells.forEach(function (v, i) { if (v) makeTile(v, Math.floor(i / N), i % N, false); });
+    score = s.score; moves = s.moves; reached = s.reached; counted = s.counted;
+    wins = s.wins; played = s.played;
+    gameClock.set(s.time);
+    setStatus(mode === 'auto' ? 'Partida recuperada. Pulsa Seguir.' : 'Partida recuperada.');
+    updateStats(); updateControls(); describeBoard();
+  });
+  dlg.showModal();
+})();
+</script>
 </body>
 </html>
+
 
